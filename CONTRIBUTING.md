@@ -39,3 +39,17 @@ Describe:
 - any migration or environment-variable changes.
 
 By contributing, you confirm that you have the right to submit the work and that it contains no private data or credentials.
+
+## Finding a contribution
+
+Browse [GitHub Issues](https://github.com/marwanyasser2005/kairo-intelligence/issues) for reproducible bugs and scoped improvements. Issue labels such as `good first issue` are useful only when maintainers have marked genuinely approachable, well-defined tasks. If no suitable issue exists, open a small proposal before starting larger work.
+
+Contributors can help with Arabic/English copy review, accessible UI, deterministic edge-case tests, documentation, source-attributed environmental factor reviews, and safe AI-evaluation fixtures. Read the [architecture](docs/ARCHITECTURE.md), [methodology](docs/METHODOLOGY.md), [AI evaluation protocol](docs/AI_EVALUATION.md) and [limitations](docs/LIMITATIONS.md) first.
+
+## Local verification
+
+Use Node.js 22, run `npm ci`, then `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` and `npm run verify:seo`. Report commands that could not run and why; never claim checks passed without actual output.
+
+## License and submission rights
+
+This repository currently lacks a published top-level open-source license. Public access is not permission to redistribute or reuse the existing code. Before submitting a substantial contribution, confirm the intended licensing and contribution terms with the maintainer. Only submit code and assets you have a right to contribute. Do not assume an open-source license has been granted.
