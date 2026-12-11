@@ -17,7 +17,8 @@ Make bilingual environmental decision support more understandable, reproducible,
 | Month 6 | Impact & community | Public impact ledger, release notes, contributor-friendly issues | Every impact claim links to dated evidence; independently reviewable release candidate |
 
 ## Engineering backlog
-- [ ] Confirm license rights for source, design assets, data and third-party dependencies.
+- [x] Select Apache-2.0 for project-owned code.
+- [ ] Complete third-party source, design asset and data rights audit.
 - [ ] Audit Egypt-specific tariff and emissions coefficients against dated primary sources.
 - [ ] Cover zero, negative, missing, NaN and extreme numeric inputs across calculation entry points.
 - [ ] Add a repeatable, offline AI evaluation harness with bilingual fixtures; never require real provider credentials in CI.
