@@ -245,7 +245,7 @@ The production application is deployed on Vercel. Configure secrets only through
 - [Open-source readiness audit](docs/OPEN_SOURCE_READINESS.md) and [release checklist](docs/RELEASE_CHECKLIST.md).
 - [Code of Conduct](CODE_OF_CONDUCT.md), [Support](SUPPORT.md), [Citation](CITATION.cff) and [Changelog](CHANGELOG.md).
 
-**Licensing status:** This repository is publicly viewable but has no published top-level open-source license in the inspected baseline. The project should not be described as legally open source until the maintainer has cleared rights and added an appropriate license. The existing all-rights-reserved notice remains in force; see the [readiness audit](docs/OPEN_SOURCE_READINESS.md).
+**License:** Project-owned source code is licensed under [Apache-2.0](LICENSE). Third-party materials retain their applicable terms; see [NOTICE](NOTICE).
 
 ## Founder
 
@@ -264,5 +264,5 @@ KAIRO is a decision-support platform. Its estimates and forecasts do not replace
 <div align="center">
   <strong>KAIRO Intelligence</strong><br />
   Understand the signal. Choose the action. Prove the impact.<br /><br />
-  © 2026 KAIRO Intelligence. All rights reserved.
+  © 2026 KAIRO Intelligence. Project-owned source code: Apache-2.0.
 </div>
