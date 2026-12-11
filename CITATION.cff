@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use KAIRO Intelligence in your research, please cite this repository and the exact commit or release you examined."
+title: "KAIRO Intelligence"
+type: software
+authors:
+  - family-names: "Abdel Ghafar"
+    given-names: "Marwan Yasser Hassan"
+repository-code: "https://github.com/marwanyasser2005/kairo-intelligence"
+url: "https://www.kairo-ai.tech/"
+abstract: "Arabic-first bilingual environmental decision-support platform combining deterministic calculations, contextual AI and impact-evidence workflows."

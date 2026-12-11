@@ -234,6 +234,19 @@ The web app is built so it can be wrapped as an Android or iOS application witho
 
 The production application is deployed on Vercel. Configure secrets only through encrypted project environment variables, run the full quality gates, then deploy the production build. The official experience is available at [www.kairo-ai.tech](https://www.kairo-ai.tech/).
 
+
+## Project transparency and contributor resources
+
+- [Engineering roadmap](ROADMAP.md) — six-month targets and acceptance criteria; proposals, not completed milestones.
+- [Architecture and trust boundaries](docs/ARCHITECTURE.md) — source map and data flow.
+- [Environmental methodology](docs/METHODOLOGY.md) and [known limitations](docs/LIMITATIONS.md) — assumptions, formulas and evidence boundaries.
+- [Bilingual AI evaluation protocol](docs/AI_EVALUATION.md) — a proposed rubric; **no benchmark scores claimed**.
+- [Public impact and adoption ledger](docs/IMPACT_REPORT.md) — explicitly distinguishes verifiable artifacts from unverified impact.
+- [Open-source readiness audit](docs/OPEN_SOURCE_READINESS.md) and [release checklist](docs/RELEASE_CHECKLIST.md).
+- [Code of Conduct](CODE_OF_CONDUCT.md), [Support](SUPPORT.md), [Citation](CITATION.cff) and [Changelog](CHANGELOG.md).
+
+**License:** Project-owned source code is licensed under [Apache-2.0](LICENSE). Third-party materials retain their applicable terms; see [NOTICE](NOTICE).
+
 ## Founder
 
 **Marwan Yasser Hassan Abdel Ghafar** — Founder, developer, and AI engineer. KAIRO was initiated in Cairo, Egypt, at the intersection of artificial intelligence, environmental science, sustainable buildings, and smart cities.
@@ -251,5 +264,5 @@ KAIRO is a decision-support platform. Its estimates and forecasts do not replace
 <div align="center">
   <strong>KAIRO Intelligence</strong><br />
   Understand the signal. Choose the action. Prove the impact.<br /><br />
-  © 2026 KAIRO Intelligence. All rights reserved.
+  © 2026 KAIRO Intelligence. Project-owned source code: Apache-2.0.
 </div>

@@ -142,3 +142,11 @@ test('impact calculator never produces negative efficiency scores', () => {
 
   assert.ok(result.energy.efficiencyScore >= 0);
 });
+
+ test('zero electricity consumption produces finite zero energy cost and waste', () => {
+  const result = calculateImpact(waterInput(), foodInput(), energyInput({ monthlyKwh: 0, billEgp: 0 }));
+  assert.equal(result.energy.wastedEGP, 0);
+  assert.equal(result.energy.wastedKwh, 0);
+  assert.equal(result.energy.monthlyCostEGP, 0);
+  assert.ok(Number.isFinite(result.totalFinancialLeakageEGP));
+});
