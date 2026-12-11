@@ -3,7 +3,7 @@
 This is a preparatory checklist. No stable release is asserted by this file.
 
 ## Before tagging
-- [ ] Confirm and publish a legally valid project license if the repository is intended to be open source; audit design assets and dependencies separately.
+- [ ] Confirm Apache-2.0 publication and complete the separate third-party design asset and dependency rights audit.
 - [ ] Choose a meaningful semantic version; `package.json` currently has a pre-release placeholder (`0.0.0`).
 - [ ] Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run verify:seo`.
 - [ ] Confirm CI workflow reports a successful run on the proposed commit.
