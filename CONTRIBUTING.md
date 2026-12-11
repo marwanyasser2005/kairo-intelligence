@@ -52,4 +52,4 @@ Use Node.js 22, run `npm ci`, then `npm run typecheck`, `npm run lint`, `npm tes
 
 ## License and submission rights
 
-This repository currently lacks a published top-level open-source license. Public access is not permission to redistribute or reuse the existing code. Before submitting a substantial contribution, confirm the intended licensing and contribution terms with the maintainer. Only submit code and assets you have a right to contribute. Do not assume an open-source license has been granted.
+Contributions to project-owned source code are submitted under Apache-2.0. Only submit material you have the right to license; preserve third-party notices and identify separately licensed assets.
