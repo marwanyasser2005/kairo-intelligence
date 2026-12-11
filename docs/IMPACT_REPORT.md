@@ -6,7 +6,7 @@
 - Public GitHub repository: https://github.com/marwanyasser2005/kairo-intelligence
 - Project website advertised in the repository: https://www.kairo-ai.tech/
 - Source includes environmental decision-support modules, a Proof of Impact calculation workflow, bilingual UI resources, automated tests and an existing CI workflow.
-- The project does **not** currently have a published repository LICENSE file in the inspected baseline. Public visibility alone does not grant open-source reuse rights.
+- The inspected baseline lacked a LICENSE; the maintainer subsequently authorized Apache-2.0 for project-owned code on the readiness branch. Third-party rights remain subject to their own terms.
 
 ## Adoption and outcomes — evidence required
 | Metric | Verified figure | Evidence source | Status |
