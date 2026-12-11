@@ -1,0 +1,33 @@
+name: Feature or improvement
+description: Suggest an evidence-aware environmental or contributor-experience improvement.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Please avoid personal data and credentials. Security findings belong in a private report per SECURITY.md."
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and affected audience
+      description: What real decision, accessibility barrier or development issue needs improvement?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: Explain trade-offs and alternatives. Avoid presenting unverified claims as facts.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence, formulas or references
+      description: Provide dated sources and units if this changes an environmental calculation.
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I have not included secrets or personal data.
+          required: true
