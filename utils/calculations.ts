@@ -98,7 +98,7 @@ export const calculateImpact = (water: WaterData, food: FoodData, energy: Energy
   // Estimation: AC usually accounts for 50-70% of summer bills in Egypt
   const acPortionKwh = energy.monthlyKwh * 0.6;
   const wastedKwh = (acPortionKwh * tempInefficiency) + (acPortionKwh * typeInefficiency);
-  const wastedEGP = wastedKwh * (bill / energy.monthlyKwh);
+  const wastedEGP = energy.monthlyKwh > 0 ? wastedKwh * (bill / energy.monthlyKwh) : 0;
   const energyCo2 = energy.monthlyKwh * CO2_PER_KWH_EGYPT;
   
   const efficiencyScore = Math.max(0, 100 - (tempInefficiency * 100) - (typeInefficiency * 100));
