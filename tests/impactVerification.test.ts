@@ -70,3 +70,21 @@ test('marks a portfolio repeatable only with positive, complete evidence', () =>
   assert.ok(incomplete.averageEvidence < 85);
 });
 
+
+test('rejects invalid costs and overflowing calculations', () => {
+  for (const unitCost of [NaN, Infinity, -1]) {
+    assert.equal(calculateImpactMetric({ ...measurement, unitCost }, action), null);
+  }
+  assert.equal(calculateImpactMetric({ ...measurement, baselineValue: Number.MAX_VALUE }, action), null);
+});
+
+test('portfolio is not repeatable when an invalid measurement is excluded', () => {
+  const result = calculateImpactPortfolio([measurement, { ...measurement, baselineValue: 0 }], action);
+  assert.equal(result.results.length, 1);
+  assert.equal(result.repeatable, false);
+});
+
+test('portfolio requires comparable scope for every measurement', () => {
+  const result = calculateImpactPortfolio([measurement, measurement, { ...measurement, sameScope: false }], action);
+  assert.equal(result.repeatable, false);
+});
