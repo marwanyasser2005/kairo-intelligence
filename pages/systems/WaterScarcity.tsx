@@ -11,6 +11,7 @@ import BillUploader from '../../components/BillUploader';
 import CapabilityContext from '../../components/CapabilityContext';
 import DecisionIntelligence from '../../components/DecisionIntelligence';
 import { ResponsiveContainer, Tooltip as RechartsTooltip, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList } from 'recharts';
+import TelemetryNotice from '../../components/TelemetryNotice';
 
 const MotionDiv = motion.div as any;
 const COLORS = ['#94a3b8', '#60a5fa', '#2bd4a7'];
@@ -133,6 +134,7 @@ const WaterScarcity: React.FC<WaterScarcityProps> = ({ report, setGlobalReport, 
 
             <div className="grid lg:grid-cols-12 gap-8 mb-12">
                 <div className="lg:col-span-8 space-y-6">
+                        <TelemetryNotice />
                         <div className="flex gap-4">
                             <button 
                                 onClick={() => setActiveTab('quick')}

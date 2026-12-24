@@ -144,7 +144,7 @@ const TechnicalArchitecture: React.FC = () => {
                     <h3 className={`text-xl font-bold mb-6 ${textMain}`}>{isAr ? 'المتجهات البيئية' : 'Environmental Vectors'}</h3>
                     <div className="space-y-4">
                         {[
-                            { name: isAr ? 'التعريفات الجمركية' : 'Grid Tariffs', val: isAr ? 'شرائح الكهرباء' : 'EGP Tiers' },
+                            { name: isAr ? 'تعريفة الكهرباء' : 'Grid Tariffs', val: isAr ? 'شرائح الكهرباء' : 'EGP Tiers' },
                             { name: isAr ? 'مستويات حوض النيل' : 'Nile Shed Levels', val: isAr ? 'ندرة مائية' : 'Scarce' },
                             { name: isAr ? 'جودة الهواء' : 'Real-time AQI', val: isAr ? 'تلمتري مباشر' : 'Telemetry' },
                             { name: isAr ? 'متوسط الأجهزة' : 'Appliance Averages', val: isAr ? 'واط' : 'W' },

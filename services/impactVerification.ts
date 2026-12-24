@@ -18,7 +18,22 @@ export interface ImpactMeasurement {
   baselineEvidence: string;
   followUpEvidence: string;
   sameScope: boolean;
+  /** First day of each period (YYYY-MM-DD). Absent in records saved before 2026-12. */
+  baselineStart?: string;
+  followUpStart?: string;
 }
+
+/** Why a comparison cannot reach a higher evidence level. */
+export type ImpactIssue =
+  | 'weak-baseline-evidence'
+  | 'weak-follow-up-evidence'
+  | 'same-evidence'
+  | 'scope-differs'
+  | 'missing-dates'
+  | 'wrong-order'
+  | 'season-mismatch'
+  | 'short-period'
+  | 'action-incomplete';
 
 export interface ImpactAction {
   title: string;
@@ -35,11 +50,13 @@ export interface VerifiedMetricResult {
   baselineDaily: number;
   followUpDaily: number;
   savedDuringFollowUp: number;
-  annualizedSaving: number;
+  /** Null unless both periods cover about a full year; a short saving is not multiplied up. */
+  annualizedSaving: number | null;
   percentChange: number;
   financialSaving: number;
   evidenceScore: number;
   status: 'documented' | 'supported' | 'indicative';
+  issues: ImpactIssue[];
 }
 
 export const IMPACT_METRICS: ImpactMetricDefinition[] = [
@@ -56,18 +73,109 @@ const round = (value: number, precision = 2) => {
   return Math.round((value + Number.EPSILON) * multiplier) / multiplier;
 };
 
+const DAY_MS = 86_400_000;
+const MIN_DOCUMENTED_DAYS = 28;
+const FULL_YEAR_DAYS = 330;
+/** Periods whose midpoints are further apart in the calendar differ in cooling load. */
+const MAX_SEASON_GAP_DAYS = 31;
+
+/**
+ * The reference is free text, so this cannot prove a document exists. It only
+ * rejects entries that cannot point at one: an invoice or meter reference has
+ * a number and more than a few characters.
+ */
+const isTraceableReference = (value: string) => {
+  const text = value.trim();
+  return text.length >= 5 && /\p{N}/u.test(text);
+};
+
+const parseDay = (value: string | undefined) => {
+  const time = value ? Date.parse(`${value}T00:00:00Z`) : Number.NaN;
+  return Number.isFinite(time) ? time : null;
+};
+
+/** Distance between two dates within the year, ignoring which year (0-182). */
+const calendarGapDays = (first: number, second: number) => {
+  const gap = (Math.abs(first - second) / DAY_MS) % 365.25;
+  return Math.min(gap, 365.25 - gap);
+};
+
+export const findImpactIssues = (
+  measurement: ImpactMeasurement,
+  action: ImpactAction,
+): ImpactIssue[] => {
+  const issues: ImpactIssue[] = [];
+  const baselineReference = measurement.baselineEvidence.trim();
+  const followUpReference = measurement.followUpEvidence.trim();
+  if (!isTraceableReference(baselineReference)) issues.push('weak-baseline-evidence');
+  if (!isTraceableReference(followUpReference)) issues.push('weak-follow-up-evidence');
+  if (baselineReference && baselineReference === followUpReference) issues.push('same-evidence');
+  if (!measurement.sameScope) issues.push('scope-differs');
+
+  const baselineStart = parseDay(measurement.baselineStart);
+  const followUpStart = parseDay(measurement.followUpStart);
+  const actionStart = parseDay(action.startedAt);
+  if (baselineStart === null || followUpStart === null) {
+    issues.push('missing-dates');
+  } else {
+    const baselineEnd = baselineStart + measurement.baselineDays * DAY_MS;
+    if (
+      baselineEnd > followUpStart ||
+      (actionStart !== null && (baselineEnd > actionStart || followUpStart < actionStart))
+    ) {
+      issues.push('wrong-order');
+    }
+    const coversFullYear =
+      Math.min(measurement.baselineDays, measurement.followUpDays) >= FULL_YEAR_DAYS;
+    const midpointGap = calendarGapDays(
+      baselineStart + (measurement.baselineDays * DAY_MS) / 2,
+      followUpStart + (measurement.followUpDays * DAY_MS) / 2,
+    );
+    if (measurement.metric !== 'food' && !coversFullYear && midpointGap > MAX_SEASON_GAP_DAYS) {
+      issues.push('season-mismatch');
+    }
+  }
+
+  if (Math.min(measurement.baselineDays, measurement.followUpDays) < MIN_DOCUMENTED_DAYS) {
+    issues.push('short-period');
+  }
+  if (!action.title.trim() || !action.owner.trim() || !action.scope.trim() || actionStart === null) {
+    issues.push('action-incomplete');
+  }
+  return issues;
+};
+
+/** Any of these makes the before/after difference unusable as proof. */
+const BLOCKING_ISSUES: ReadonlySet<ImpactIssue> = new Set<ImpactIssue>([
+  'weak-baseline-evidence',
+  'weak-follow-up-evidence',
+  'same-evidence',
+  'scope-differs',
+  'missing-dates',
+  'wrong-order',
+  'season-mismatch',
+]);
+
+/**
+ * Completeness of the evidence record, not a probability that the saving is
+ * real. A blocking issue caps it below "supported"; any other issue caps it
+ * below "documented".
+ */
 export const calculateEvidenceScore = (
   measurement: ImpactMeasurement,
   action: ImpactAction,
 ) => {
+  const issues = findImpactIssues(measurement, action);
+  const has = (issue: ImpactIssue) => issues.includes(issue);
   let score = 0;
-  if (measurement.baselineEvidence.trim().length >= 3) score += 20;
-  if (measurement.followUpEvidence.trim().length >= 3) score += 20;
-  if (measurement.sameScope) score += 20;
-  if (measurement.baselineDays >= 7 && measurement.followUpDays >= 7) score += 15;
-  if (action.title.trim() && action.startedAt) score += 15;
-  if (action.owner.trim() && action.scope.trim()) score += 10;
-  return Math.min(score, 100);
+  if (!has('weak-baseline-evidence')) score += 20;
+  if (!has('weak-follow-up-evidence') && !has('same-evidence')) score += 20;
+  if (!has('scope-differs')) score += 15;
+  if (!has('missing-dates') && !has('wrong-order') && !has('season-mismatch')) score += 25;
+  if (!has('short-period')) score += 10;
+  if (!has('action-incomplete')) score += 10;
+  if (issues.some((issue) => BLOCKING_ISSUES.has(issue))) return Math.min(score, 55);
+  return issues.length > 0 ? Math.min(score, 80) : score;
 };
 
 export const calculateImpactMetric = (
@@ -91,12 +199,16 @@ export const calculateImpactMetric = (
   const followUpDaily = measurement.followUpValue / measurement.followUpDays;
   const dailySaving = baselineDaily - followUpDaily;
   const savedDuringFollowUp = dailySaving * measurement.followUpDays;
-  const annualizedSaving = dailySaving * 365;
+  const annualizedSaving =
+    Math.min(measurement.baselineDays, measurement.followUpDays) >= FULL_YEAR_DAYS
+      ? round(dailySaving * 365)
+      : null;
   const percentChange = (dailySaving / baselineDaily) * 100;
   const financialSaving =
     measurement.metric === 'cost'
       ? savedDuringFollowUp
       : savedDuringFollowUp * Math.max(0, measurement.unitCost ?? 0);
+  const issues = findImpactIssues(measurement, action);
   const evidenceScore = calculateEvidenceScore(measurement, action);
 
   return {
@@ -106,7 +218,7 @@ export const calculateImpactMetric = (
     baselineDaily: round(baselineDaily),
     followUpDaily: round(followUpDaily),
     savedDuringFollowUp: round(savedDuringFollowUp),
-    annualizedSaving: round(annualizedSaving),
+    annualizedSaving,
     percentChange: round(percentChange, 1),
     financialSaving: round(financialSaving),
     evidenceScore,
@@ -116,6 +228,7 @@ export const calculateImpactMetric = (
         : evidenceScore >= 60
           ? 'supported'
           : 'indicative',
+    issues,
   };
 };
 
@@ -135,8 +248,13 @@ export const calculateImpactPortfolio = (
     results,
     positiveResults: positiveResults.length,
     averageEvidence,
+    // Net of any metric that got worse. A direct cost reading already contains
+    // the priced energy/water saving, so the two are never added together.
     totalFinancialSaving: round(
-      results.reduce((sum, result) => sum + Math.max(0, result.financialSaving), 0),
+      (results.some((result) => result.metric === 'cost')
+        ? results.filter((result) => result.metric === 'cost')
+        : results
+      ).reduce((sum, result) => sum + result.financialSaving, 0),
     ),
     repeatable:
       results.length > 0 &&

@@ -70,7 +70,8 @@ export const SessionStore = {
             (carbonReport?.baseline?.monthly_total_kg_co2 || 0) +
             (energyReport?.metrics?.carbon_footprint_kg || 0) +
             (transportReport?.metrics?.monthly_carbon_kg || 0) +
-            (foodReport?.metrics?.carbon_footprint_kg || 0);
+            // The food report carries an annual carbon figure; the others are monthly.
+            (foodReport?.metrics?.carbon_footprint_kg || 0) / 12;
 
         return {
             id: Math.random().toString(36).substr(2, 9),

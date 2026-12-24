@@ -10,6 +10,7 @@ import SdgBadge from '../../components/SdgBadge';
 import CapabilityContext from '../../components/CapabilityContext';
 import ReportActions from '../../components/ReportActions';
 import DecisionIntelligence from '../../components/DecisionIntelligence';
+import TelemetryNotice from '../../components/TelemetryNotice';
 
 // Type casting to bypass strict environment checks
 const MotionDiv = motion.div as any;
@@ -196,6 +197,7 @@ const UrbanExposure: React.FC<UrbanExposureProps> = ({ report, setGlobalReport }
                             {analyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
                             {t.common.runAnalysis}
                         </button>
+                        <TelemetryNotice className="mt-3 text-center" />
                     </div>
                 </div>
             </div>

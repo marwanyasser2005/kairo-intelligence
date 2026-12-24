@@ -26,6 +26,8 @@ const measurement: ImpactMeasurement = {
   baselineEvidence: 'invoice-baseline-001',
   followUpEvidence: 'invoice-followup-002',
   sameScope: true,
+  baselineStart: '2025-08-01',
+  followUpStart: '2026-08-01',
 };
 
 test('normalises periods and calculates transparent savings', () => {
@@ -34,7 +36,8 @@ test('normalises periods and calculates transparent savings', () => {
   assert.equal(result.baselineDaily, 40);
   assert.equal(result.followUpDaily, 30);
   assert.equal(result.savedDuringFollowUp, 300);
-  assert.equal(result.annualizedSaving, 3650);
+  assert.equal(result.annualizedSaving, null);
+  assert.deepEqual(result.issues, []);
   assert.equal(result.percentChange, 25);
   assert.equal(result.financialSaving, 600);
   assert.equal(result.evidenceScore, 100);
@@ -70,3 +73,55 @@ test('marks a portfolio repeatable only with positive, complete evidence', () =>
   assert.ok(incomplete.averageEvidence < 85);
 });
 
+
+const scoreOf = (overrides: Partial<ImpactMeasurement>) => {
+  const result = calculateImpactMetric({ ...measurement, ...overrides }, action);
+  assert.ok(result);
+  return result;
+};
+
+test('a summer-to-winter drop is never presented as proven savings', () => {
+  const result = scoreOf({
+    baselineStart: '2026-07-01',
+    followUpStart: '2027-01-01',
+    baselineValue: 1000,
+    followUpValue: 400,
+  });
+  assert.deepEqual(result.issues, ['season-mismatch']);
+  assert.equal(result.status, 'indicative');
+});
+
+test('season matching wraps around the new year', () => {
+  assert.deepEqual(scoreOf({ baselineStart: '2024-12-20', followUpStart: '2027-01-05' }).issues, []);
+});
+
+test('placeholder, duplicate or missing evidence stays indicative', () => {
+  assert.equal(scoreOf({ baselineEvidence: 'abc', followUpEvidence: 'abc' }).status, 'indicative');
+  assert.ok(scoreOf({ followUpEvidence: 'invoice-baseline-001' }).issues.includes('same-evidence'));
+  assert.equal(scoreOf({ followUpEvidence: 'invoice-baseline-001' }).status, 'indicative');
+  assert.deepEqual(scoreOf({ baselineEvidence: 'فاتورة ٤٤١٢' }).issues, []);
+});
+
+test('records without dates, or measured in the wrong order, stay indicative', () => {
+  assert.deepEqual(scoreOf({ baselineStart: undefined }).issues, ['missing-dates']);
+  assert.equal(scoreOf({ baselineStart: undefined }).status, 'indicative');
+  assert.ok(scoreOf({ followUpStart: '2026-07-20' }).issues.includes('wrong-order'));
+});
+
+test('a week of data is supported at most', () => {
+  const result = scoreOf({ baselineDays: 7, followUpDays: 7 });
+  assert.deepEqual(result.issues, ['short-period']);
+  assert.equal(result.status, 'supported');
+});
+
+test('annual savings are only reported from full-year periods', () => {
+  const result = scoreOf({ baselineDays: 365, followUpDays: 365, baselineValue: 14600, followUpValue: 10950 });
+  assert.equal(result.annualizedSaving, 3650);
+});
+
+test('financial savings are net and never double count a cost reading', () => {
+  const worse = { ...measurement, id: 'water-1', metric: 'water' as const, baselineValue: 100, followUpValue: 200, unitCost: 1 };
+  assert.equal(calculateImpactPortfolio([measurement, worse], action).totalFinancialSaving, 500);
+  const cost = { ...measurement, id: 'cost-1', metric: 'cost' as const, baselineValue: 2400, followUpValue: 1800 };
+  assert.equal(calculateImpactPortfolio([measurement, cost], action).totalFinancialSaving, 600);
+});

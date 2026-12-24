@@ -1,7 +1,8 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Building2, TrendingDown, Users, FileCheck, AlertOctagon, CheckCircle2, Search, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Building2, AlertOctagon } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { runVerificationEngine } from '../services/tokenRouterService';
 import { ClaimVerificationResult } from '../types';
@@ -15,59 +16,37 @@ const MotionDiv = motion.div as any;
 const CsrDashboard: React.FC = () => {
   const { t, theme, dir, language } = useApp();
   const isLight = theme === 'light';
+  const isAr = language === 'ar';
   
   const [claim, setClaim] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState<ClaimVerificationResult | null>(null);
   
-  const [chartData, setChartData] = useState<any[]>([]);
+  const [chartData, setChartData] = useState<Array<{ month: string; emissions: number }>>([]);
 
+  // Only months with reports the user actually saved are shown; there is no
+  // placeholder series, so an empty browser shows an empty state.
   React.useEffect(() => {
     import('../services/SessionStore').then(({ SessionStore }) => {
-      const sessions = SessionStore.getSessions();
-      const months: any[] = [];
-      const now = new Date();
-      for (let i = 5; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        months.push({
-          date: d,
-          name: d.toLocaleString(language === 'ar' ? 'ar-EG' : 'en-US', { month: 'short' })
-        });
+      const byMonth = new Map<string, { date: Date; values: number[] }>();
+      for (const session of SessionStore.getSessions()) {
+        const co2 = session.previewMetrics?.co2Total || 0;
+        if (co2 <= 0) continue;
+        const saved = new Date(session.timestamp);
+        const date = new Date(saved.getFullYear(), saved.getMonth(), 1);
+        const entry = byMonth.get(date.toISOString()) ?? { date, values: [] };
+        entry.values.push(co2);
+        byMonth.set(date.toISOString(), entry);
       }
-
-      const data = months.map(m => {
-        const thisMonthSessions = sessions.filter(s => {
-          const sd = new Date(s.timestamp);
-          return sd.getFullYear() === m.date.getFullYear() && sd.getMonth() === m.date.getMonth();
-        });
-        
-        let emissions = 0;
-        let target = 4000;
-        if (thisMonthSessions.length > 0) {
-          emissions = thisMonthSessions.reduce((acc, s) => acc + (s.previewMetrics?.co2Total || 0), 0) / thisMonthSessions.length;
-          target = emissions * 0.9;
-        }
-
-        return {
-          month: m.name,
-          emissions: Math.round(emissions),
-          target: Math.round(target)
-        };
-      });
-
-      const hasData = sessions.some(s => (s.previewMetrics?.co2Total || 0) > 0);
-      if (!hasData) {
-          setChartData([
-            { month: language === 'ar' ? 'يناير' : 'Jan', emissions: 4000, target: 4500 },
-            { month: language === 'ar' ? 'فبراير' : 'Feb', emissions: 3800, target: 4400 },
-            { month: language === 'ar' ? 'مارس' : 'Mar', emissions: 3600, target: 4300 },
-            { month: language === 'ar' ? 'أبريل' : 'Apr', emissions: 3900, target: 4200 },
-            { month: language === 'ar' ? 'مايو' : 'May', emissions: 3400, target: 4100 },
-            { month: language === 'ar' ? 'يونيو' : 'Jun', emissions: 3100, target: 4000 },
-          ]);
-      } else {
-          setChartData(data);
-      }
+      setChartData(
+        [...byMonth.values()]
+          .sort((a, b) => a.date.getTime() - b.date.getTime())
+          .slice(-6)
+          .map(({ date, values }) => ({
+            month: date.toLocaleString(language === 'ar' ? 'ar-EG' : 'en-US', { month: 'short', year: '2-digit' }),
+            emissions: Math.round(values.reduce((sum, value) => sum + value, 0) / values.length),
+          })),
+      );
     });
   }, [language]);
 
@@ -113,31 +92,12 @@ const CsrDashboard: React.FC = () => {
             </div>
             <ReportActions
                 targetId="csr-dashboard-container"
-                filename="Kairo_CSR_Report"
-                title={language === 'ar' ? 'تقرير الاستدامة المؤسسية' : 'Corporate sustainability report'}
-                subtitle={language === 'ar' ? 'ملخص الأداء والأثر والتحقق من ادعاءات الاستدامة.' : 'Performance, impact, and sustainability-claim verification summary.'}
+                filename="Kairo_Claim_Review"
+                title={language === 'ar' ? 'مراجعة ادعاءات الاستدامة' : 'Sustainability claim review'}
+                subtitle={language === 'ar' ? 'مراجعة أولية للادعاء وتقديرات من التقارير المحفوظة.' : 'First-pass claim review and estimates from saved reports.'}
                 sdgs={[7, 11, 12, 13]}
             />
         </header>
-
-        {/* Metrics Grid */}
-        <div className="kairo-metric-grid grid sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-12">
-            {[
-                { label: t.csr.employees, val: '1,240', sub: 'Active Accounts', icon: <Users className="w-5 h-5 text-blue-400"/> },
-                { label: t.csr.intensity, val: '12.4', sub: 'Tons CO2e / Year', icon: <TrendingDown className="w-5 h-5 text-green-400"/> },
-                { label: t.csr.audit, val: '86%', sub: 'Department Wide', icon: <FileCheck className="w-5 h-5 text-yellow-400"/> },
-                { label: t.csr.offset, val: '150', sub: 'Trees Planted', icon: <CheckCircle2 className="w-5 h-5 text-purple-400"/> },
-            ].map((metric, i) => (
-                <div key={i} className={`kairo-metric-card p-6 rounded-2xl border ${cardBg}`}>
-                    <div className="flex justify-between items-start mb-4">
-                        <span className={`text-sm font-medium ${textSub}`}>{metric.label}</span>
-                        <div className={`p-2 rounded-lg ${isLight ? 'bg-gray-100' : 'bg-black'}`}>{metric.icon}</div>
-                    </div>
-                    <div className={`kairo-metric-value text-3xl font-bold mb-1 ${textMain}`}>{metric.val}</div>
-                    <div className="text-xs text-gray-500 uppercase tracking-wide">{metric.sub}</div>
-                </div>
-            ))}
-        </div>
 
         <div className="grid lg:grid-cols-3 gap-8 mb-12">
             
@@ -145,11 +105,20 @@ const CsrDashboard: React.FC = () => {
             <div className={`kairo-analysis-panel lg:col-span-2 border rounded-3xl p-5 sm:p-8 ${cardBg}`}>
                 <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center mb-8">
                     <h3 className={`text-xl font-bold ${textMain}`}>{t.csr.chartTitle}</h3>
-                    <div className="flex flex-wrap gap-3 sm:gap-4 text-xs sm:text-sm">
-                        <div className={`flex items-center gap-2 ${textSub}`}><span className="w-3 h-3 rounded-full bg-kairo-green"></span> {t.csr.scopeActual}</div>
-                        <div className={`flex items-center gap-2 ${textSub}`}><span className="w-3 h-3 rounded-full bg-gray-500"></span> {t.csr.scopeTarget}</div>
-                    </div>
                 </div>
+                {chartData.length === 0 ? (
+                    <div className={`flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed p-8 text-center ${isLight ? 'border-gray-300' : 'border-white/15'}`}>
+                        <p className={`max-w-md text-sm leading-7 ${textSub}`}>
+                            {isAr
+                                ? 'لا توجد تقارير محفوظة بعد. احفظ تقرير الطاقة أو النقل أو الغذاء ليظهر تقدير الانبعاثات هنا.'
+                                : 'No saved reports yet. Save an energy, transport or food report and its emissions estimate will appear here.'}
+                        </p>
+                        <Link to="/energy" className="kairo-secondary-button">
+                            {isAr ? 'ابدأ بتحليل الطاقة' : 'Start with an energy analysis'}
+                        </Link>
+                    </div>
+                ) : (
+                <>
                 <div className="kairo-chart kairo-chart-responsive h-[320px] w-full p-3" dir="ltr">
                     <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={chartData}>
@@ -166,45 +135,40 @@ const CsrDashboard: React.FC = () => {
                                 contentStyle={{ backgroundColor: isLight ? '#fff' : '#000', border: '1px solid #333', borderRadius: '8px' }}
                                 itemStyle={{ color: isLight ? '#000' : '#fff' }}
                             />
-                            <Area type="monotone" dataKey="emissions" stroke="#26A17C" strokeWidth={3} fillOpacity={1} fill="url(#colorEmissions)" />
-                            <Area type="monotone" dataKey="target" stroke="#888" strokeWidth={2} strokeDasharray="5 5" fill="none" />
+                            <Area type="monotone" dataKey="emissions" name={isAr ? 'كجم CO₂e / شهر' : 'kg CO₂e / month'} stroke="#26A17C" strokeWidth={3} fillOpacity={1} fill="url(#colorEmissions)" />
                         </AreaChart>
                     </ResponsiveContainer>
                 </div>
                 <details className="mt-5 rounded-2xl border border-black/5 bg-black/[0.025] p-3 dark:border-white/5 dark:bg-white/[0.025]">
                     <summary className={`cursor-pointer px-2 py-1 text-sm font-bold ${textMain}`}>
-                        {language === 'ar' ? 'عرض جدول البيانات والفجوة عن الهدف' : 'View data table and target gap'}
+                        {language === 'ar' ? 'عرض جدول البيانات' : 'View data table'}
                     </summary>
-                    <div className="kairo-data-table-shell mt-3" role="region" aria-label={language === 'ar' ? 'جدول الانبعاثات والأهداف' : 'Emissions and targets table'} tabIndex={0}>
+                    <div className="kairo-data-table-shell mt-3" role="region" aria-label={language === 'ar' ? 'جدول الانبعاثات التقديرية' : 'Estimated emissions table'} tabIndex={0}>
                         <table className="kairo-data-table">
                             <thead>
                                 <tr>
                                     <th>{language === 'ar' ? 'الشهر' : 'Month'}</th>
-                                    <th>{language === 'ar' ? 'الانبعاثات' : 'Emissions'}</th>
-                                    <th>{language === 'ar' ? 'الهدف' : 'Target'}</th>
-                                    <th>{language === 'ar' ? 'الفجوة' : 'Gap'}</th>
+                                    <th>{isAr ? 'متوسط التقدير (كجم CO₂e / شهر)' : 'Average estimate (kg CO₂e / month)'}</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {chartData.map((row) => {
-                                    const gap = row.emissions - row.target;
-                                    return (
-                                        <tr key={`csr-${row.month}`}>
-                                            <td className="font-bold">{row.month}</td>
-                                            <td>{row.emissions.toLocaleString()}</td>
-                                            <td>{row.target.toLocaleString()}</td>
-                                            <td>
-                                                <span className={`kairo-status-pill ${gap <= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                                                    {gap > 0 ? '+' : ''}{gap.toLocaleString()}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
+                                {chartData.map((row) => (
+                                    <tr key={`csr-${row.month}`}>
+                                        <td className="font-bold">{row.month}</td>
+                                        <td>{row.emissions.toLocaleString()}</td>
+                                    </tr>
+                                ))}
                             </tbody>
                         </table>
                     </div>
                 </details>
+                <p className={`mt-4 text-xs leading-6 ${textSub}`}>
+                    {isAr
+                        ? 'تقديرات من التقارير المحفوظة على هذا الجهاز، وليست جردًا مؤسسيًا للنطاقين ١ و٢.'
+                        : 'Estimates from reports saved on this device, not a corporate Scope 1 and 2 inventory.'}
+                </p>
+                </>
+                )}
             </div>
 
             {/* Anti-Greenwashing Tool */}
@@ -214,7 +178,9 @@ const CsrDashboard: React.FC = () => {
                         <AlertOctagon className="w-5 h-5 text-red-500" /> {t.csr.greenwashing}
                     </h3>
                     <p className={`text-sm ${textSub}`}>
-                        {t.csr.desc}
+                        {isAr
+                            ? 'مراجعة أولية بالذكاء الاصطناعي لنص الادعاء فقط. لا تطّلع على مستنداتك ولا تُعد تحققًا مستقلًا.'
+                            : 'A first-pass AI review of the claim text only. It does not see your documents and is not independent verification.'}
                     </p>
                 </div>
 
@@ -277,39 +243,6 @@ const CsrDashboard: React.FC = () => {
                         </div>
                     </MotionDiv>
                 )}
-            </div>
-        </div>
-
-        {/* Feature Sections */}
-        <div className="grid md:grid-cols-2 gap-8">
-            <div className={`p-8 rounded-3xl border flex gap-6 ${cardBg}`}>
-                <div className="w-12 h-12 rounded-full bg-blue-500/10 flex items-center justify-center shrink-0">
-                    <Search className="w-6 h-6 text-blue-400" />
-                </div>
-                <div>
-                    <h3 className={`text-lg font-bold mb-2 ${textMain}`}>{t.csr.supply}</h3>
-                    <p className={`text-sm leading-relaxed mb-4 ${textSub}`}>
-                        Kairo maps Tier 2 and Tier 3 suppliers to estimate upstream water and carbon risks specific to Egyptian manufacturing zones.
-                    </p>
-                    <button className="text-blue-400 text-sm font-bold flex items-center gap-1 hover:gap-2 transition-all">
-                        View Supplier Map <ArrowRight className={`w-4 h-4 ${dir === 'rtl' ? 'rotate-180' : ''}`} />
-                    </button>
-                </div>
-            </div>
-
-            <div className={`p-8 rounded-3xl border flex gap-6 ${cardBg}`}>
-                <div className="w-12 h-12 rounded-full bg-green-500/10 flex items-center justify-center shrink-0">
-                    <FileCheck className="w-6 h-6 text-green-400" />
-                </div>
-                <div>
-                    <h3 className={`text-lg font-bold mb-2 ${textMain}`}>{t.csr.compliance}</h3>
-                    <p className={`text-sm leading-relaxed mb-4 ${textSub}`}>
-                        Automated EGX (Egyptian Exchange) ESG reporting templates available for export. Align with Article 28 of the Investment Law.
-                    </p>
-                    <button className="text-green-400 text-sm font-bold flex items-center gap-1 hover:gap-2 transition-all">
-                        Download Templates <ArrowRight className={`w-4 h-4 ${dir === 'rtl' ? 'rotate-180' : ''}`} />
-                    </button>
-                </div>
             </div>
         </div>
 

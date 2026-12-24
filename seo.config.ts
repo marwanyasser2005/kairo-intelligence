@@ -94,8 +94,8 @@ export const SEO_ROUTES: SeoRoute[] = [
   },
   {
     path: '/csr', changeFrequency: 'monthly', priority: 0.7,
-    ar: { title: 'لوحة الاستدامة والمسؤولية المؤسسية | Kairo AI', description: 'اعرض مؤشرات الانبعاثات والأهداف والثقة في الأدلة لمساعدة المؤسسات على متابعة الأداء وتجنب الادعاءات البيئية غير الموثقة.' },
-    en: { title: 'CSR and Sustainability Dashboard | Kairo AI', description: 'Track emissions, targets and evidence confidence to support credible corporate sustainability reporting and reduce greenwashing risk.' },
+    ar: { title: 'مراجعة ادعاءات الاستدامة للمؤسسات | Kairo AI', description: 'راجع صياغة ادعاءاتك البيئية قبل نشرها، واعرف الأدلة الناقصة ومخاطر الغسل الأخضر بمراجعة أولية من Kairo AI للمؤسسات.' },
+    en: { title: 'Corporate Sustainability Claim Review | Kairo AI', description: 'Review the wording of environmental claims before publishing, find missing evidence and reduce greenwashing risk with a first-pass Kairo AI review.' },
   },
   {
     path: '/exposure', changeFrequency: 'monthly', priority: 0.65,

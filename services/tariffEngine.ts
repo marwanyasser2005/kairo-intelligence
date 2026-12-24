@@ -5,6 +5,7 @@ import {
   WATER_BLENDED_RATE_EGP_PER_M3,
   WATER_CARBON_KG_PER_M3,
   calculateEgyptianElectricBill,
+  slabBaseCost,
   type EgyptianElectricitySlab,
 } from '../utils/calculations';
 import type { EnergyAnalysisInputs, WaterAnalysisInputs } from '../types';
@@ -52,26 +53,34 @@ const round = (value: number, digits = 2) => {
 
 /**
  * Invert the residential tariff: given a bill in EGP, recover the kWh that
- * produced it. Egypt charges one rate for the whole reading, so the search is
- * exact per slab rather than marginal.
+ * produced it. Slabs 3, 6 and 7 reprice the whole month, so the bill jumps at
+ * 100, 650 and 1000 kWh and some amounts match no consumption at all. Those
+ * return the last kWh before the jump with `exact: false`.
  */
 export const electricityKwhFromBill = (
   billEgp: number,
   slabs: readonly EgyptianElectricitySlab[] = EGYPT_RESIDENTIAL_ELECTRICITY_SLABS,
-): { kwh: number; tier: number; ratePerKwh: number } => {
+): { kwh: number; tier: number; exact: boolean } => {
   if (!Number.isFinite(billEgp) || billEgp <= 0) {
-    return { kwh: 0, tier: 1, ratePerKwh: slabs[0].ratePerKwh };
+    return { kwh: 0, tier: 1, exact: true };
   }
 
+  let previousMaxKwh = 0;
+  let previousTier = slabs[0].tier;
   for (const slab of slabs) {
-    const candidate = billEgp / slab.ratePerKwh;
-    if (candidate <= slab.maxKwh) {
-      return { kwh: round(candidate, 1), tier: slab.tier, ratePerKwh: slab.ratePerKwh };
+    const candidate = slab.startsAtKwh + (billEgp - slabBaseCost(slab, slabs)) / slab.ratePerKwh;
+    // A small tolerance absorbs bills that were rounded to whole piastres.
+    if (candidate <= previousMaxKwh - 0.05) {
+      return { kwh: previousMaxKwh, tier: previousTier, exact: false };
     }
+    if (candidate <= slab.maxKwh + 0.05) {
+      return { kwh: round(Math.min(candidate, slab.maxKwh), 1), tier: slab.tier, exact: true };
+    }
+    previousMaxKwh = slab.maxKwh;
+    previousTier = slab.tier;
   }
 
-  const last = slabs[slabs.length - 1];
-  return { kwh: round(billEgp / last.ratePerKwh, 1), tier: last.tier, ratePerKwh: last.ratePerKwh };
+  return { kwh: previousMaxKwh, tier: previousTier, exact: false };
 };
 
 export const waterM3FromBill = (
@@ -105,6 +114,10 @@ export const computeElectricityFacts = (
   let averagePriceEgpPerKwh = 0;
   let source: AnalysisFacts['source'] = 'assumption';
   let methodology: { ar: string; en: string };
+  const tariffWarnings: AnalysisFacts['warnings'] = [];
+  const commercialPrice = Number(inputs.assumed_kwh_price_egp) > 0
+    ? Number(inputs.assumed_kwh_price_egp)
+    : DEFAULT_COMMERCIAL_KWH_PRICE_EGP;
 
   if (ocrKwh > 0) {
     consumptionKwh = round(ocrKwh, 1);
@@ -125,30 +138,46 @@ export const computeElectricityFacts = (
   } else if (meterKwh > 0) {
     consumptionKwh = round(meterKwh, 1);
     source = 'meter';
-    const pricing = calculateEgyptianElectricBill(consumptionKwh);
-    tier = isResidential ? pricing.tier : null;
+    const pricing = isResidential ? calculateEgyptianElectricBill(consumptionKwh) : null;
+    tier = pricing?.tier ?? null;
     averagePriceEgpPerKwh = billEgp > 0
       ? round(billEgp / consumptionKwh, 2)
-      : round(pricing.bill / consumptionKwh, 2);
-    methodology = {
-      ar: 'الاستهلاك مُدخل مباشرة من العدّاد، والتكلفة محسوبة بالشرائح الرسمية للسكني أو بمتوسط الفاتورة.',
-      en: 'Consumption is entered from the meter; cost uses the official residential slabs or the bill average.',
-    };
+      : pricing
+        ? round(pricing.bill / consumptionKwh, 2)
+        : round(commercialPrice, 2);
+    methodology = billEgp > 0
+      ? {
+          ar: 'الاستهلاك مُدخل مباشرة من العدّاد، والسعر الفعلي محسوب من إجمالي الفاتورة.',
+          en: 'Consumption is entered from the meter; the effective price is derived from the bill total.',
+        }
+      : pricing
+        ? {
+            ar: 'الاستهلاك مُدخل مباشرة من العدّاد، والتكلفة مقدرة بشرائح المنازل المنشورة من فاتورة أغسطس 2026، بدون الرسوم.',
+            en: 'Consumption is entered from the meter; cost is estimated from the residential slabs published for the August 2026 bill, excluding fees.',
+          }
+        : {
+            ar: `الاستهلاك مُدخل مباشرة من العدّاد، والتكلفة بسعر تجاري مفترض ${commercialPrice} ج.م/ك.و.س. أدخل قيمة الفاتورة لدقة أعلى.`,
+            en: `Consumption is entered from the meter; cost uses an assumed commercial price of ${commercialPrice} EGP/kWh. Enter the bill total for higher accuracy.`,
+          };
   } else if (billEgp > 0) {
     if (isResidential) {
       const inverted = electricityKwhFromBill(billEgp);
       consumptionKwh = inverted.kwh;
       tier = inverted.tier;
-      averagePriceEgpPerKwh = round(inverted.ratePerKwh, 2);
+      averagePriceEgpPerKwh = inverted.kwh > 0 ? round(billEgp / inverted.kwh, 2) : 0;
       source = 'bill-inversion';
       methodology = {
-        ar: `عكسنا الفاتورة إلى استهلاك باستخدام شرائح الكهرباء السكنية الرسمية (${tierLabel(inverted.tier, 'ar')} بسعر ${inverted.ratePerKwh} ج.م/ك.و.س).`,
-        en: `The bill was inverted through the official residential slabs (${tierLabel(inverted.tier, 'en')} at ${inverted.ratePerKwh} EGP/kWh).`,
+        ar: `عكسنا الفاتورة إلى استهلاك باستخدام شرائح المنازل المنشورة من فاتورة أغسطس 2026 (${tierLabel(inverted.tier, 'ar')}). الرسوم والضرائب غير مفصولة، فالاستهلاك الفعلي قد يكون أقل.`,
+        en: `The bill was inverted through the residential slabs published for the August 2026 bill (${tierLabel(inverted.tier, 'en')}). Fees and taxes are not separated, so actual consumption may be lower.`,
       };
+      if (!inverted.exact) {
+        tariffWarnings.push({
+          ar: `قيمة الفاتورة تقع بين شريحتين ولا تقابل استهلاكًا محددًا، فاستخدمنا ${inverted.kwh} ك.و.س كتقدير. أدخل قراءة العدّاد للتأكد.`,
+          en: `The bill amount falls between two slabs and matches no exact consumption, so ${inverted.kwh} kWh is used as an estimate. Enter the meter reading to confirm.`,
+        });
+      }
     } else {
-      const assumedPrice = Number(inputs.assumed_kwh_price_egp) > 0
-        ? Number(inputs.assumed_kwh_price_egp)
-        : DEFAULT_COMMERCIAL_KWH_PRICE_EGP;
+      const assumedPrice = commercialPrice;
       consumptionKwh = round(billEgp / assumedPrice, 1);
       averagePriceEgpPerKwh = round(assumedPrice, 2);
       source = 'assumption';
@@ -170,7 +199,7 @@ export const computeElectricityFacts = (
 
   const review = inputs.ocrData
     ? reviewBillExtraction('electricity', inputs.ocrData)
-    : { needsReview: false, warnings: [] };
+    : { needsReview: tariffWarnings.length > 0, warnings: tariffWarnings };
   if (review.needsReview) {
     methodology = {
       ar: `${methodology.ar} تحذير: ${review.warnings.map((warning) => warning.ar).join(' ')}`,
