@@ -11,6 +11,7 @@ import { runEnergyAnalysis } from '../services/tokenRouterService';
 import { EnergyAnalysisReport, EnergyAnalysisInputs, EnergyBillExtraction } from '../types';
 import { localizeDisplayValue, riskToneClass } from '../utils/displayLabels';
 import { ResponsiveContainer, Tooltip as RechartsTooltip, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList } from 'recharts';
+import TelemetryNotice from '../components/TelemetryNotice';
 
 const MotionDiv = motion.div as any;
 const COLORS = ['#94a3b8', '#f5b942', '#2bd4a7'];
@@ -147,7 +148,8 @@ const EnergyIntelligence: React.FC<EnergyIntelligenceProps> = ({ report, setGlob
 
                 <div className="grid lg:grid-cols-12 gap-8 mb-12">
                     <div className="lg:col-span-8 flex flex-col gap-6">
-                            
+                            <TelemetryNotice />
+
                             {/* Tabs Navigation */}
                             <div className="flex flex-wrap gap-2 p-2 rounded-2xl bg-white dark:bg-white/5 border border-black/5 dark:border-white/10 shadow-sm">
                                 {navTabs.map(tab => (
@@ -362,13 +364,13 @@ const EnergyIntelligence: React.FC<EnergyIntelligenceProps> = ({ report, setGlob
                                     {isAr ? 'محرك التعريفة المصرية الذكي' : 'Smart Tariff Engine'}
                                 </h3>
                                 <p className={`text-sm leading-relaxed ${textSub}`}>
-                                    {isAr ? 'يقوم نموذج الذكاء الاصطناعي لدينا بتقدير الكيلووات السعري الفعلي بناءً على أحدث قرارات جهاز تنظيم مرفق الكهرباء وحماية المستهلك.' : 'Our AI model estimates actual kWh consumption directly from EGP value using the latest local tariff tiers.'}
+                                    {isAr ? 'نحسب الاستهلاك من قيمة الفاتورة بشرائح المنازل المنشورة من فاتورة أغسطس 2026. قراءة العدّاد أدق دائمًا، والمنشآت التجارية تُحسب بسعر مفترض لو مفيش قراءة وفاتورة.' : 'Consumption is calculated from the bill using the residential slabs published for the August 2026 bill. A meter reading is always more accurate; commercial sites use an assumed price when a reading or bill is missing.'}
                                 </p>
                                 <ul className="space-y-3 mt-6">
                                     {[
-                                        isAr ? 'دعم شرائح الاستخدام السكني والتجاري' : 'Residential & Commercial Tiers',
+                                        isAr ? 'شرائح المنازل، وسعر قابل للتعديل للتجاري' : 'Residential slabs, editable commercial price',
                                         isAr ? 'اكتشاف الأجهزة المهدرة لتغير الشريحة' : 'Tariff jump & leak detection',
-                                        isAr ? 'حساب الانبعاثات وفق الشبكة المحلية' : 'Emissions synced with local grid'
+                                        isAr ? 'انبعاثات بمعامل تقديري 0.45 كجم/ك.و.س' : 'Emissions at an assumed 0.45 kg/kWh'
                                     ].map((feature, i) => (
                                         <li key={i} className={`flex items-center gap-3 text-sm font-medium ${textMain}`}>
                                             <ShieldCheck className="w-4 h-4 text-amber-500 flex-shrink-0" />

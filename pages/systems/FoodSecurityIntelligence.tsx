@@ -25,6 +25,7 @@ import DecisionIntelligence from '../../components/DecisionIntelligence';
 import { usePersistentState } from '../../utils/storage';
 import { localizeDisplayValue, riskToneClass } from '../../utils/displayLabels';
 import { ResponsiveContainer, Tooltip as RechartsTooltip, Bar, BarChart, Cell, CartesianGrid, XAxis, YAxis } from 'recharts';
+import TelemetryNotice from '../../components/TelemetryNotice';
 
 const MotionDiv = motion.div as any;
 
@@ -412,11 +413,7 @@ const FoodSecurityIntelligence: React.FC<FoodSecurityProps> = ({
               </li>
             ))}
           </ul>
-          <p className={`mt-5 rounded-xl border px-3 py-2 text-[10px] leading-5 ${border} ${textSoft}`}>
-            {isAr
-              ? 'تُسجَّل قيم رقمية مجهولة الهوية لمراجعة دقة النماذج وتحسينها لاحقًا.'
-              : 'Anonymous numeric values are recorded so the models can be reviewed and improved later.'}
-          </p>
+          <TelemetryNotice className={`mt-5 rounded-xl border px-3 py-2 ${border}`} />
         </aside>
       </section>
 

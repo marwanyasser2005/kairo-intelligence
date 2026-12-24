@@ -17,31 +17,53 @@ const CO2_PER_KG_FOOD_WASTE = 2.5;
 const AVG_MEAL_WEIGHT_KG = 0.5;
 
 /**
- * Egypt Electricity Grid Factor
- * Standard for Egypt is approx 0.45 kg CO2 per kWh.
+ * Egypt electricity grid factor (kg CO2e per kWh), a planning assumption.
+ * Published 2025 values differ by boundary: about 0.44 (lowcarbonpower.org) to
+ * 0.56 on a lifecycle basis (Ember, via Our World in Data). 0.45 sits at the
+ * conservative end, so it does not inflate avoided emissions.
+ * See docs/METHODOLOGY.md before quoting a carbon figure publicly.
  */
 const CO2_PER_KWH_EGYPT = 0.45;
 
 /**
- * Egyptian residential electricity slabs (2024-2025, non-commercial).
- * Egypt charges the rate of the bracket the reading falls into against the whole
- * consumption, so a single rate applies to the full month.
+ * Egyptian residential electricity slabs, applied from the August 2026 bill.
+ * Rates are as reported by the Egyptian press (see docs/METHODOLOGY.md); they
+ * have not been checked against the regulator's own schedule. They exclude
+ * customer-service charges, stamps and taxes.
+ *
+ * `startsAtKwh` is where the slab's own rate starts applying. The published
+ * table charges slabs 3, 6 and 7 from the first kWh, so crossing into them
+ * reprices the whole month, while slabs 2, 4 and 5 price only the excess.
  */
 export interface EgyptianElectricitySlab {
+    startsAtKwh: number;
     maxKwh: number;
     ratePerKwh: number;
     tier: number;
 }
 
+export const EGYPT_RESIDENTIAL_TARIFF_EFFECTIVE_FROM = '2026-08';
+
 export const EGYPT_RESIDENTIAL_ELECTRICITY_SLABS: readonly EgyptianElectricitySlab[] = [
-    { maxKwh: 50, ratePerKwh: 0.58, tier: 1 },
-    { maxKwh: 100, ratePerKwh: 0.68, tier: 2 },
-    { maxKwh: 200, ratePerKwh: 0.83, tier: 3 },
-    { maxKwh: 350, ratePerKwh: 1.25, tier: 4 },
-    { maxKwh: 650, ratePerKwh: 1.40, tier: 5 },
-    { maxKwh: 1000, ratePerKwh: 1.50, tier: 6 },
-    { maxKwh: Number.POSITIVE_INFINITY, ratePerKwh: 1.65, tier: 7 },
+    { startsAtKwh: 0, maxKwh: 50, ratePerKwh: 0.68, tier: 1 },
+    { startsAtKwh: 50, maxKwh: 100, ratePerKwh: 0.87, tier: 2 },
+    { startsAtKwh: 0, maxKwh: 200, ratePerKwh: 1.06, tier: 3 },
+    { startsAtKwh: 200, maxKwh: 350, ratePerKwh: 1.74, tier: 4 },
+    { startsAtKwh: 350, maxKwh: 650, ratePerKwh: 2.18, tier: 5 },
+    { startsAtKwh: 0, maxKwh: 1000, ratePerKwh: 2.35, tier: 6 },
+    { startsAtKwh: 0, maxKwh: Number.POSITIVE_INFINITY, ratePerKwh: 2.89, tier: 7 },
 ];
+
+/** Cost of everything consumed below the point where this slab's rate starts. */
+export const slabBaseCost = (
+    slab: EgyptianElectricitySlab,
+    slabs: readonly EgyptianElectricitySlab[] = EGYPT_RESIDENTIAL_ELECTRICITY_SLABS,
+): number => {
+    if (slab.startsAtKwh === 0) return 0;
+    const previous = slabs.find((candidate) => candidate.maxKwh === slab.startsAtKwh);
+    if (!previous) return 0;
+    return slabBaseCost(previous, slabs) + (previous.maxKwh - previous.startsAtKwh) * previous.ratePerKwh;
+};
 
 /** Shared platform constants so every module uses the same assumptions. */
 export const ELECTRICITY_GRID_CARBON_KG_PER_KWH = CO2_PER_KWH_EGYPT;
@@ -51,13 +73,13 @@ export const WATER_BLENDED_RATE_EGP_PER_M3 = COST_PER_CUBIC_METER_WATER;
 export const DEFAULT_COMMERCIAL_KWH_PRICE_EGP = 2.0;
 
 /**
- * Egyptian Electricity Tariff Engine (2024-2025 Slabs)
+ * Egyptian Electricity Tariff Engine (slabs from the August 2026 bill)
  * Domestic Consumption (Non-Commercial)
  */
 export const calculateEgyptianElectricBill = (kwh: number): { bill: number, tier: number, nextTier: number } => {
     const slab = EGYPT_RESIDENTIAL_ELECTRICITY_SLABS.find((candidate) => kwh <= candidate.maxKwh)
         ?? EGYPT_RESIDENTIAL_ELECTRICITY_SLABS[EGYPT_RESIDENTIAL_ELECTRICITY_SLABS.length - 1];
-    const bill = kwh * slab.ratePerKwh;
+    const bill = slabBaseCost(slab) + (kwh - slab.startsAtKwh) * slab.ratePerKwh;
     const nextTier = Number.isFinite(slab.maxKwh) ? slab.maxKwh - kwh : 0;
 
     return { bill: parseFloat(bill.toFixed(2)), tier: slab.tier, nextTier };

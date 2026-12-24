@@ -11,6 +11,7 @@ import SdgBadge from '../../components/SdgBadge';
 import CapabilityContext from '../../components/CapabilityContext';
 import ReportActions from '../../components/ReportActions';
 import DecisionIntelligence from '../../components/DecisionIntelligence';
+import TelemetryNotice from '../../components/TelemetryNotice';
 
 const MotionDiv = motion.div as any;
 
@@ -448,6 +449,7 @@ const EwasteRecycler: React.FC<EwasteRecyclerProps> = ({ report, setGlobalReport
                                     {analyzing ? <Loader2 className="w-5 h-5 animate-spin"/> : <TrendingUp className="w-5 h-5" />}
                                     {isAr ? 'بدء التقييم' : 'Run Assessment'}
                                 </button>
+                                <TelemetryNotice className="mt-3 text-center" />
                              </div>
                         </div>
                     </div>

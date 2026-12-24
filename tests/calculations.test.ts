@@ -37,39 +37,39 @@ test('Egyptian tariff applies the first slab at exactly 50 kWh', () => {
   const result = calculateEgyptianElectricBill(50);
   assert.equal(result.tier, 1);
   assert.equal(result.nextTier, 0);
-  assert.equal(result.bill, 29);
+  assert.equal(result.bill, 34);
 });
 
 test('Egyptian tariff crosses to the second slab above 50 kWh', () => {
   const result = calculateEgyptianElectricBill(51);
   assert.equal(result.tier, 2);
   assert.equal(result.nextTier, 49);
-  assert.equal(result.bill, 34.68);
+  assert.equal(result.bill, 34.87);
 });
 
 test('Egyptian tariff covers every published slab boundary', () => {
   assert.deepEqual(calculateEgyptianElectricBill(100), {
-    bill: 68,
+    bill: 77.5,
     tier: 2,
     nextTier: 0,
   });
   assert.deepEqual(calculateEgyptianElectricBill(200), {
-    bill: 166,
+    bill: 212,
     tier: 3,
     nextTier: 0,
   });
   assert.deepEqual(calculateEgyptianElectricBill(350), {
-    bill: 437.5,
+    bill: 473,
     tier: 4,
     nextTier: 0,
   });
   assert.deepEqual(calculateEgyptianElectricBill(650), {
-    bill: 910,
+    bill: 1127,
     tier: 5,
     nextTier: 0,
   });
   assert.deepEqual(calculateEgyptianElectricBill(1000), {
-    bill: 1500,
+    bill: 2350,
     tier: 6,
     nextTier: 0,
   });
@@ -79,7 +79,7 @@ test('Egyptian tariff uses the fixed premium rate above 1000 kWh', () => {
   const result = calculateEgyptianElectricBill(1001);
   assert.equal(result.tier, 7);
   assert.equal(result.nextTier, 0);
-  assert.equal(result.bill, 1651.65);
+  assert.equal(result.bill, 2892.89);
 });
 
 test('impact calculator derives water waste, cost, and social equivalents', () => {
@@ -105,7 +105,7 @@ test('impact calculator converts food waste into money, families, and methane', 
 test('impact calculator treats an efficient inverter AC at 24C as zero waste', () => {
   const result = calculateImpact(waterInput(), foodInput(), energyInput());
 
-  assert.equal(result.energy.monthlyCostEGP, 910);
+  assert.equal(result.energy.monthlyCostEGP, 1127);
   assert.equal(result.energy.tariffTier, 5);
   assert.equal(result.energy.wastedKwh, 0);
   assert.equal(result.energy.wastedEGP, 0);
@@ -122,7 +122,7 @@ test('impact calculator charges colder set-points and older AC units', () => {
 
   // 4 degrees below 24C costs 24% more, an old unit 35% more, on 60% of the bill.
   assert.equal(result.energy.wastedKwh, 35);
-  assert.equal(result.energy.wastedEGP, 24.07);
+  assert.equal(result.energy.wastedEGP, 27.43);
   assert.equal(result.energy.efficiencyScore, 41);
 });
 

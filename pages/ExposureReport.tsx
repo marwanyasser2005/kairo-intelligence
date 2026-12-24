@@ -6,6 +6,7 @@ import { runExposureAgent } from '../services/tokenRouterService';
 import { ExposureAnalysis } from '../types';
 import { useApp } from '../contexts/AppContext';
 import DecisionIntelligence from '../components/DecisionIntelligence';
+import TelemetryNotice from '../components/TelemetryNotice';
 
 // Type casting to bypass strict environment checks
 const MotionDiv = motion.div as any;
@@ -97,6 +98,7 @@ const ExposureReport: React.FC = () => {
                         {analyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Activity className="w-4 h-4" />}
                         {t.exposureReport.analyze}
                     </button>
+                    <TelemetryNotice className="mt-3 text-center" />
                 </div>
             </div>
 

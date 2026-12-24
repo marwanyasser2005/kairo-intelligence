@@ -171,3 +171,23 @@ test('assistant knowledge identifies the project without exposing private founde
     assert.equal(privatePattern.test(`${arabic}\n${english}`), false);
   }
 });
+
+test('corporate page shows no invented company figures or dead actions', async () => {
+  const page = await read('pages/CsrDashboard.tsx');
+  assert.doesNotMatch(page, /1,240|'86%'|'12\.4'|emissions: \d{4}/);
+  assert.doesNotMatch(page, /Supplier Map|Download Templates/);
+});
+
+test('every page that records telemetry tells the user', async () => {
+  for (const file of [
+    'pages/EnergyIntelligence.tsx',
+    'pages/TransportImpact.tsx',
+    'pages/ExposureReport.tsx',
+    'pages/systems/WaterScarcity.tsx',
+    'pages/systems/FoodSecurityIntelligence.tsx',
+    'pages/systems/EwasteRecycler.tsx',
+    'pages/systems/UrbanExposure.tsx',
+  ]) {
+    assert.match(await read(file), /<TelemetryNotice/, file);
+  }
+});

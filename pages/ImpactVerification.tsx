@@ -23,6 +23,7 @@ import {
   IMPACT_METRICS,
   calculateImpactPortfolio,
   type ImpactAction,
+  type ImpactIssue,
   type ImpactMeasurement,
   type ImpactMetricId,
 } from '../services/impactVerification';
@@ -71,8 +72,22 @@ const emptyMeasurement = (metric: ImpactMetricId = 'energy'): ImpactMeasurement 
   unitCost: 0,
   baselineEvidence: '',
   followUpEvidence: '',
-  sameScope: true,
+  sameScope: false,
+  baselineStart: '',
+  followUpStart: '',
 });
+
+const ISSUE_TEXT: Record<ImpactIssue, { ar: string; en: string }> = {
+  'weak-baseline-evidence': { ar: 'مصدر خط الأساس لا يشير لمستند محدد. اكتب رقم الفاتورة أو قراءة العدّاد.', en: 'The baseline source does not point to a document. Enter an invoice number or meter reading.' },
+  'weak-follow-up-evidence': { ar: 'مصدر المتابعة لا يشير لمستند محدد. اكتب رقم الفاتورة أو قراءة العدّاد.', en: 'The follow-up source does not point to a document. Enter an invoice number or meter reading.' },
+  'same-evidence': { ar: 'الفترتان تستخدمان نفس المصدر. كل فترة تحتاج مستندًا مستقلًا.', en: 'Both periods use the same source. Each period needs its own document.' },
+  'scope-differs': { ar: 'لم تؤكد أن الموقع والنطاق متكافئان.', en: 'You have not confirmed that site and scope are equivalent.' },
+  'missing-dates': { ar: 'أدخل بداية كل فترة حتى نقارن المواسم.', en: 'Enter the start of each period so the seasons can be compared.' },
+  'wrong-order': { ar: 'لازم خط الأساس ينتهي قبل تنفيذ الإجراء، والمتابعة تبدأ بعده.', en: 'The baseline must end before the action starts, and the follow-up must begin after it.' },
+  'season-mismatch': { ar: 'الفترتان في موسمين مختلفين، فالفرق قد يكون بسبب الطقس. قارن بنفس الشهر من العام السابق.', en: 'The periods fall in different seasons, so weather may explain the difference. Compare with the same month of the previous year.' },
+  'short-period': { ar: 'فترة أقل من 28 يومًا. دورة فاتورة كاملة تعطي دليلًا أقوى.', en: 'A period is shorter than 28 days. A full billing cycle is stronger evidence.' },
+  'action-incomplete': { ar: 'أكمل الإجراء والمسؤول والتاريخ والنطاق في الخطوة 01.', en: 'Complete the action, owner, date and scope in step 01.' },
+};
 
 const formatNumber = (value: number, language: 'ar' | 'en', digits = 1) =>
   new Intl.NumberFormat(language === 'ar' ? 'ar-EG' : 'en-GB', {
@@ -160,7 +175,7 @@ const ImpactVerification: React.FC = () => {
         }),
         reviewSchema,
         `You are KAIRO's impact-evidence reviewer. Respond in ${isAr ? 'Arabic' : 'English'}.
-Review only the supplied deterministic calculations. Never invent readings, savings, causality, certification, or third-party verification. Distinguish documented evidence from estimates. Explain confounders and propose a precise next measurement and repeatability protocol. Keep every field concise and practical.`,
+Review only the supplied deterministic calculations. Never invent readings, savings, causality, certification, or third-party verification. Distinguish documented evidence from estimates. Treat every entry in issues as unresolved, and state that consumption is not weather-adjusted. A null annualizedSaving means no annual figure may be given. Explain confounders and propose a precise next measurement and repeatability protocol. Keep every field concise and practical.`,
       );
       setAiReview(result as AiImpactReview);
     } catch (reviewError) {
@@ -180,7 +195,7 @@ Review only the supplied deterministic calculations. Never invent readings, savi
     const payload = {
       product: 'KAIRO Intelligence',
       exportedAt: new Date().toISOString(),
-      methodology: 'Period-normalized before/after comparison',
+      methodology: 'Before/after comparison normalised by days; seasons are checked but consumption is not weather-adjusted',
       action,
       measurements,
       results: portfolio,
@@ -304,6 +319,15 @@ Review only the supplied deterministic calculations. Never invent readings, savi
                       )}
                     </div>
                     <div className="mt-4 grid gap-3 md:grid-cols-2">
+                      {([
+                        ['baselineStart', isAr ? 'بداية خط الأساس' : 'Baseline start'],
+                        ['followUpStart', isAr ? 'بداية المتابعة' : 'Follow-up start'],
+                      ] as const).map(([key, label]) => (
+                        <label key={key} className="kairo-field-label">
+                          <span>{label}</span>
+                          <input type="date" value={measurement[key] ?? ''} onChange={(event) => updateMeasurement(measurement.id, key, event.target.value)} />
+                        </label>
+                      ))}
                       {[
                         ['baselineValue', isAr ? 'قيمة خط الأساس' : 'Baseline value', measurement.baselineValue],
                         ['baselineDays', isAr ? 'أيام خط الأساس' : 'Baseline days', measurement.baselineDays],
@@ -336,9 +360,16 @@ Review only the supplied deterministic calculations. Never invent readings, savi
                     </label>
                     {result && (
                       <div className="mt-5 grid gap-2 border-t border-white/10 pt-4 sm:grid-cols-3">
-                        <div><span className={`text-[10px] ${textSoft}`}>{isAr ? 'التغير المطبّع' : 'Normalised change'}</span><strong className={`block text-lg ${result.percentChange >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{result.percentChange >= 0 ? '−' : '+'}{formatNumber(Math.abs(result.percentChange), language)}%</strong></div>
+                        <div><span className={`text-[10px] ${textSoft}`}>{isAr ? 'التغير اليومي (بدون تصحيح الطقس)' : 'Daily change (not weather-adjusted)'}</span><strong className={`block text-lg ${result.percentChange >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{result.percentChange >= 0 ? '−' : '+'}{formatNumber(Math.abs(result.percentChange), language)}%</strong></div>
                         <div><span className={`text-[10px] ${textSoft}`}>{isAr ? 'الوفر في المتابعة' : 'Follow-up saving'}</span><strong className={`block text-lg ${textMain}`}>{formatNumber(result.savedDuringFollowUp, language)} {definition.unit}</strong></div>
                         <div><span className={`text-[10px] ${textSoft}`}>{isAr ? 'اكتمال الدليل' : 'Evidence completeness'}</span><strong className={`block text-lg ${textMain}`}>{result.evidenceScore}%</strong></div>
+                        {result.issues.length > 0 && (
+                          <ul className={`space-y-1 text-xs leading-6 sm:col-span-3 ${isLight ? 'text-amber-700' : 'text-amber-300'}`}>
+                            {result.issues.map((issue) => (
+                              <li key={issue} className="flex gap-2"><ArrowDown className="mt-1.5 h-3.5 w-3.5 shrink-0" /><span>{isAr ? ISSUE_TEXT[issue].ar : ISSUE_TEXT[issue].en}</span></li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     )}
                   </article>
@@ -350,19 +381,19 @@ Review only the supplied deterministic calculations. Never invent readings, savi
 
         <section className="mt-6 grid gap-6 lg:grid-cols-[.72fr_1.28fr]" aria-labelledby="proof-results-title">
           <div className="kairo-glass-panel rounded-[2rem] p-5 sm:p-7">
-            <span className="kairo-eyebrow"><Gauge className="h-4 w-4" /> {isAr ? 'درجة الإثبات' : 'Evidence score'}</span>
+            <span className="kairo-eyebrow"><Gauge className="h-4 w-4" /> {isAr ? 'اكتمال سجل الدليل' : 'Evidence record completeness'}</span>
             <div className="mt-6 flex items-center gap-5">
               <div className="kairo-proof-ring" style={{ '--proof-score': portfolio.averageEvidence } as React.CSSProperties} aria-label={`${portfolio.averageEvidence}%`}>
                 <span>{portfolio.averageEvidence}<small>/100</small></span>
               </div>
               <div>
                 <h2 id="proof-results-title" className={`text-2xl font-semibold ${textMain}`}>{isAr ? 'نتيجة قابلة للمراجعة' : 'Reviewable result'}</h2>
-                <p className={`mt-2 text-sm leading-6 ${textSub}`}>{portfolio.repeatable ? (isAr ? 'الأدلة مكتملة والنتائج إيجابية عبر كل المؤشرات.' : 'Evidence is complete and every measured result is positive.') : (isAr ? 'أكمل المصادر والنطاق والفترات للوصول إلى دليل أقوى.' : 'Complete sources, scope and periods to strengthen the evidence.')}</p>
+                <p className={`mt-2 text-sm leading-6 ${textSub}`}>{portfolio.repeatable ? (isAr ? 'الأدلة مكتملة والنتائج إيجابية عبر كل المؤشرات.' : 'Evidence is complete and every measured result is positive.') : (isAr ? 'عالج الملاحظات الظاهرة تحت كل مؤشر للوصول إلى دليل أقوى.' : 'Resolve the notes under each metric to strengthen the evidence.')}</p>
               </div>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-3">
               <div className="kairo-glass-tile rounded-2xl p-4"><TrendingDown className="h-5 w-5 text-emerald-400" /><strong className={`mt-3 block text-2xl ${textMain}`}>{portfolio.positiveResults}</strong><span className={`text-[10px] ${textSoft}`}>{isAr ? 'مؤشرات تحسنت' : 'Improved metrics'}</span></div>
-              <div className="kairo-glass-tile rounded-2xl p-4"><ShieldCheck className="h-5 w-5 text-cyan-400" /><strong className={`mt-3 block text-2xl ${textMain}`}>{formatNumber(portfolio.totalFinancialSaving, language)} <small className="text-xs">EGP</small></strong><span className={`text-[10px] ${textSoft}`}>{isAr ? 'وفر مالي موثق بالفترة' : 'Period financial saving'}</span></div>
+              <div className="kairo-glass-tile rounded-2xl p-4"><ShieldCheck className="h-5 w-5 text-cyan-400" /><strong className={`mt-3 block text-2xl ${textMain}`}>{formatNumber(portfolio.totalFinancialSaving, language)} <small className="text-xs">EGP</small></strong><span className={`text-[10px] ${textSoft}`}>{isAr ? 'صافي الوفر المحسوب للفترة' : 'Net calculated saving for the period'}</span></div>
             </div>
             <button type="button" onClick={downloadEvidence} disabled={!portfolio.results.length} className="kairo-secondary-button mt-5 w-full justify-center disabled:cursor-not-allowed disabled:opacity-45"><Download className="h-4 w-4" /> {isAr ? 'نزّل حزمة الدليل JSON' : 'Download evidence pack'}</button>
           </div>

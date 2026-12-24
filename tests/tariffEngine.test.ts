@@ -33,25 +33,37 @@ const waterInputs = (overrides: Partial<WaterAnalysisInputs> = {}): WaterAnalysi
   ...overrides,
 });
 
-test('bill inversion round-trips through the official residential slabs', () => {
-  for (const kwh of [12, 50, 75, 137, 200, 340, 650, 1000, 1400]) {
-    const { bill } = calculateEgyptianElectricBill(kwh);
+test('bill inversion round-trips through the residential slabs', () => {
+  for (const kwh of [12, 50, 75, 100, 101, 137, 200, 340, 650, 651, 900, 1000, 1001, 1400]) {
+    const { bill, tier } = calculateEgyptianElectricBill(kwh);
     const inverted = electricityKwhFromBill(bill);
     assert.ok(
       Math.abs(inverted.kwh - kwh) <= 0.2,
       `expected ~${kwh} kWh from ${bill} EGP, received ${inverted.kwh}`,
     );
+    assert.equal(inverted.tier, tier);
+    assert.equal(inverted.exact, true);
   }
 });
 
-test('bill inversion reports the correct tier at every boundary', () => {
-  assert.equal(electricityKwhFromBill(29).tier, 1);
-  assert.equal(electricityKwhFromBill(68).tier, 2);
-  assert.equal(electricityKwhFromBill(166).tier, 3);
-  assert.equal(electricityKwhFromBill(437.5).tier, 4);
-  assert.equal(electricityKwhFromBill(910).tier, 5);
-  assert.equal(electricityKwhFromBill(1500).tier, 6);
-  assert.equal(electricityKwhFromBill(1651.65).tier, 7);
+test('bills that match no consumption are flagged instead of mislabelled', () => {
+  // 650 kWh costs 1127 EGP and 651 kWh costs 1529.85 EGP; nothing falls between.
+  assert.deepEqual(electricityKwhFromBill(1300), { kwh: 650, tier: 5, exact: false });
+  assert.deepEqual(electricityKwhFromBill(90), { kwh: 100, tier: 2, exact: false });
+  assert.deepEqual(electricityKwhFromBill(2600), { kwh: 1000, tier: 6, exact: false });
+
+  const facts = computeElectricityFacts(energyInputs({ monthly_bill: 1300 }));
+  assert.equal(facts.reviewRequired, true);
+  assert.match(facts.warnings[0].en, /between two slabs/);
+});
+
+test('a commercial meter reading is never priced with household slabs', () => {
+  const facts = computeElectricityFacts(
+    energyInputs({ type: 'corporate', monthly_bill: 0, monthly_kwh: 3000 }),
+  );
+  assert.equal(facts.tier, null);
+  assert.equal(facts.averagePriceEgpPerKwh, 2);
+  assert.equal(facts.monthlyCostEgp, 6000);
 });
 
 test('a zero or invalid bill never produces a negative reading', () => {
@@ -72,10 +84,10 @@ test('electricity facts invert a residential bill deterministically', () => {
 
   assert.equal(facts.source, 'bill-inversion');
   assert.equal(facts.tier, 5);
-  assert.equal(facts.averagePriceEgpPerKwh, 1.4);
-  assert.equal(facts.consumptionKwh, 357.1);
+  assert.equal(facts.averagePriceEgpPerKwh, 1.38);
+  assert.equal(facts.consumptionKwh, 362.4);
   assert.equal(facts.monthlyCostEgp, 500);
-  assert.equal(facts.carbonKg, 160.7);
+  assert.equal(facts.carbonKg, 163.1);
 });
 
 test('an OCR reading outranks the stored bill figure', () => {
@@ -146,7 +158,7 @@ test('the declared water rate is honoured when provided', () => {
 test('the prompt block carries the deterministic facts and the monthly unit rule', () => {
   const block = factsPromptBlock(computeElectricityFacts(energyInputs()), 'en');
   assert.match(block, /COMPUTED FACTS/);
-  assert.match(block, /consumption_kwh: 357\.1/);
+  assert.match(block, /consumption_kwh: 362\.4/);
   assert.match(block, /tariff_tier: 5/);
   assert.match(block, /monthly EGP/);
 });

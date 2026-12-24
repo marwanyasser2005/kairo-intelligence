@@ -17,6 +17,7 @@ import CapabilityContext from '../components/CapabilityContext';
 import ReportActions from '../components/ReportActions';
 import DecisionIntelligence from '../components/DecisionIntelligence';
 import { MAX_UPLOAD_BYTES, validateImageFile } from '../utils/fileSecurity';
+import TelemetryNotice from '../components/TelemetryNotice';
 
 const MotionDiv = motion.div as any;
 
@@ -326,6 +327,7 @@ const TransportImpact: React.FC<TransportImpactProps> = ({ report, setGlobalRepo
                                         <button disabled={routeLoading} onClick={handleRouteAnalysis} className="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 text-xs uppercase tracking-wider rounded-xl transition-all flex justify-center items-center gap-2 disabled:cursor-wait disabled:opacity-70">
                                             {routeLoading ? <Loader2 className="w-4 h-4 animate-spin"/> : <Search className="w-4 h-4" />} {isAr ? 'تقدير الوقت والتكلفة' : 'Estimate Route Engine'}
                                         </button>
+                                        <TelemetryNotice />
                                     </div>
                                 </div>
                             )}
@@ -534,6 +536,7 @@ const TransportImpact: React.FC<TransportImpactProps> = ({ report, setGlobalRepo
                                     {analyzing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Zap className="w-5 h-5" />}
                                     {isAr ? 'توليد مصفوفة الذكاء' : 'Generate Intelligence'}
                                 </button>
+                                <TelemetryNotice className="mt-3 text-center" />
                             </div>
                         </div>
 
