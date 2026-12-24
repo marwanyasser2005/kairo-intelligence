@@ -125,3 +125,28 @@ test('financial savings are net and never double count a cost reading', () => {
   const cost = { ...measurement, id: 'cost-1', metric: 'cost' as const, baselineValue: 2400, followUpValue: 1800 };
   assert.equal(calculateImpactPortfolio([measurement, cost], action).totalFinancialSaving, 600);
 });
+
+test('rejects invalid costs and overflowing calculations', () => {
+  for (const unitCost of [NaN, Infinity, -1]) {
+    assert.equal(calculateImpactMetric({ ...measurement, unitCost }, action), null);
+  }
+  assert.equal(calculateImpactMetric({ ...measurement, baselineValue: Number.MAX_VALUE }, action), null);
+});
+
+test('portfolio is not repeatable when an invalid measurement is excluded', () => {
+  const result = calculateImpactPortfolio([measurement, { ...measurement, baselineValue: 0 }], action);
+  assert.equal(result.results.length, 1);
+  assert.equal(result.repeatable, false);
+});
+
+test('portfolio requires comparable scope for every measurement', () => {
+  const result = calculateImpactPortfolio([measurement, measurement, { ...measurement, sameScope: false }], action);
+  assert.equal(result.repeatable, false);
+});
+
+test('one weak metric blocks repeatability even when the average is high', () => {
+  const weak = { ...measurement, followUpStart: '2026-12-01' };
+  const result = calculateImpactPortfolio([measurement, measurement, measurement, weak], action);
+  assert.ok(result.averageEvidence >= 85);
+  assert.equal(result.repeatable, false);
+});

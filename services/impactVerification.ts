@@ -187,7 +187,8 @@ export const calculateImpactMetric = (
     !finitePositive(measurement.baselineDays) ||
     !Number.isFinite(measurement.followUpValue) ||
     measurement.followUpValue < 0 ||
-    !finitePositive(measurement.followUpDays)
+    !finitePositive(measurement.followUpDays) ||
+    (measurement.unitCost !== undefined && (!Number.isFinite(measurement.unitCost) || measurement.unitCost < 0))
   ) {
     return null;
   }
@@ -208,6 +209,11 @@ export const calculateImpactMetric = (
     measurement.metric === 'cost'
       ? savedDuringFollowUp
       : savedDuringFollowUp * Math.max(0, measurement.unitCost ?? 0);
+  // annualizedSaving is legitimately null for periods shorter than a year.
+  const derived = [baselineDaily, followUpDaily, savedDuringFollowUp, annualizedSaving ?? 0, percentChange, financialSaving];
+  if (baselineDaily <= 0 || !derived.every((value) => Number.isFinite(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER / 100)) {
+    return null;
+  }
   const issues = findImpactIssues(measurement, action);
   const evidenceScore = calculateEvidenceScore(measurement, action);
 
@@ -258,8 +264,10 @@ export const calculateImpactPortfolio = (
     ),
     repeatable:
       results.length > 0 &&
+      results.length === measurements.length &&
       positiveResults.length === results.length &&
-      averageEvidence >= 85,
+      // Checked per result: an average would let strong metrics hide a weak one.
+      results.every((result) => result.status === 'documented'),
   };
 };
 
